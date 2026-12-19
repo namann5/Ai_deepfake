@@ -1,179 +1,64 @@
-<div align="center">
+# DeepScan
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f0c29,50:302b63,100:24243e&height=220&section=header&text=DeepScan&fontSize=80&fontColor=ffffff&fontAlignY=38&desc=AI-Generated%20Media%20Verifier&descAlignY=58&descSize=20&animation=fadeIn" width="100%"/>
+An academic team project that flags potentially synthetic images and video. A React UI sends uploads to an Express API, which calls a separate inference service. The API reports image metadata findings alongside the model result. The verdict is a model prediction, not proof of authenticity.
 
-<br/>
+**Naman Singh’s contribution:** Express backend and testing. [My scan-history change](https://github.com/namann5/Ai_deepfake/commit/4c64ce3ab0e7a2517695a23b46b033cc13127eab) keeps returning scan results when MongoDB is disconnected, without saving a history entry.
 
-[![Status](https://img.shields.io/badge/status-active-22c55e?style=flat-square)](.)
-[![Node](https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white)](.)
-[![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](.)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](.)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](.)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](.)
-[![License](https://img.shields.io/badge/license-academic-8B5CF6?style=flat-square)](.)
+## Quick start
 
-<br/>
+With Docker and Docker Compose installed:
 
-> **See it. Scan it. Know it.** Upload any image or video — get a verdict in seconds.
-> Powered by Xception deep learning + EXIF metadata forensics.
-
-<br/>
-
-**Department of Computer Science & Engineering · Section 2FH · Academic Project**
-
-</div>
-
----
-
-## ✦ At a Glance
-
-<div align="center">
-
-| 🧠 **Deep Learning** | 🔎 **Metadata Forensics** | ⚡ **2s Latency** |
-|:---|:---:|:---:|
-| Xception backbone + PyTorch | EXIF camera, GPS, AI-software flags | End-to-end under 3 seconds |
-
-</div>
-
----
-
-## ✦ Quick Start
-
-```bash
+```sh
 git clone https://github.com/namann5/Ai_deepfake.git
 cd Ai_deepfake
-
-# Docker — one command, all services
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-| Service | URL |
-|:---|---:|
-| Frontend | `http://localhost:3001` |
-| Backend API | `http://localhost:5000` |
-| ML Inference | `http://localhost:7000` |
+Open the [development frontend](http://localhost:3001). The [Express API](http://localhost:5000) and [inference service](http://localhost:7000) run separately. Use a media file you own or are allowed to test.
 
----
+## How a scan works
 
-## ✦ Architecture
+1. The React client uploads a file to Express.
+2. Express validates the upload and calls the inference service. For images it also analyzes EXIF metadata.
+3. The API returns a model-led verdict; image metadata is supplied separately. MongoDB stores scan history when connected.
 
-```
-┌─ Browser ─────────────────────────────┐
-│  React 19 · React Router 7 · Axios     │
-└────────────────┬───────────────────────┘
-                 │  POST /api/analyze
-                 ▼
-┌─ Node.js (Express 5) ─────────────────┐
-│  Multer · Rate Limiter · Helmet · CORS │
-├────────────┬───────────────────────────┤
-│ Metadata   │  ML Client (axios) ───────┼──► FastAPI · PyTorch · Xception
-│ (exifr)    │                           │
-└────────────┴───────────────────────────┘
-        │              │
-        └── Score Aggregator ──► MongoDB
-```
+## API
 
-### Services
+| Route | Request | Purpose |
+|---|---|---|
+| `POST /api/analyze` | Multipart `image`; optional `description` | Image verdict and metadata findings |
+| `POST /api/analyze-video` | Multipart `video` | Video verdict; metadata analysis is skipped |
+| `GET /api/results` | Optional `page` and `limit` | Paginated scan history |
+| `GET /api/results/:id` | Result ID | One saved scan |
 
-| Container | Role |
-|:---|---|
-| `deepscan-backend` | Express API — routing, validation, orchestration |
-| `deepscan-ml-service` | FastAPI + PyTorch — Xception deepfake inference |
-| `deepscan-frontend` | React SPA — upload, results, history |
-| `deepscan-mongo` | MongoDB 7 — scan persistence |
-
----
-
-## ✨ Features
-
-| | |
-|---|---|
-| 🖼️ **Image & Video Upload** | JPEG/PNG/WEBP + MP4/MOV — drag & drop or click |
-| 🤖 **Deep Learning Detection** | Xception backbone → pixel-level forgery analysis |
-| 🔎 **EXIF Forensics** | Camera make/model, GPS, timestamps, AI software signatures |
-| 📊 **Probability Score** | 0–100% with "Synthetic" / "Real" verdict + confidence band |
-| 🗄️ **Scan History** | Every result stored in MongoDB with full breakdown |
-| 🐳 **Dockerized** | `docker compose up` — all four containers, one command |
-
----
-
-## ✦ API
-
-### `POST /api/analyze`
-
-```http
-Content-Type: multipart/form-data
-Field: image (file) · Optional: description (string)
-```
+Illustrative fields from a successful image response when the history store is disconnected:
 
 ```json
 {
   "prediction": "deepfake",
+  "confidence": 0.724,
   "score": 72.4,
   "verdict": "SYNTHETIC",
-  "confidence": "Medium",
-  "breakdown": {
-    "model_score": 68.0,
-    "metadata_score": 85.0
-  },
-  "flags": ["No EXIF data found — strong synthetic signal"]
+  "breakdown": { "model_score": 72.4, "metadata_score": 35 },
+  "id": null
 }
 ```
 
-### `GET /api/results`
+## Limits
 
-```http
-?page=1&limit=20
-```
+- Image EXIF can be absent or altered. It’s context, not proof.
+- Returning results without history applies when MongoDB is already disconnected. It does not guarantee a successful scan if the inference service or an in-flight write fails.
+- No accuracy or latency guarantee is implied by the example response.
 
-### `GET /api/results/:id`
+[API implementation](./deepscan-backend/routes/analyze.js) · [Docker services](./docker-compose.yml)
 
----
+## Team
 
-## ✦ Project Structure
-
-```
-deepscan-backend/
-├── server.js                    # Express entry point
-├── routes/analyze.js            # Analysis & results endpoints
-├── services/
-│   ├── mlservice.js             # ML inference client (axios)
-│   ├── metadataService.js       # EXIF parsing & scoring
-│   └── scoreAggregator.js       # Score fusion
-├── middleware/fileValidator.js  # Multer upload validation
-├── models/Result.js             # Mongoose schema
-└── ml_server/
-    ├── image_server.py          # 🔵 Primary — PyTorch + Xception
-    └── video_server.py          # 🟡 Secondary — TensorFlow video classifier
-
-deepscan-frontend/
-└── src/
-    ├── components/              # UploadZone, ResultCard, MetadataPanel, ...
-    ├── pages/                   # Checker, History, About, ...
-    └── services/api.js          # Axios client
-```
-
----
-
-## ✦ Team
-
-| | Name | Role |
-|---|---|---|
-| 👤 | **Anurag Singh** | Backend & System Analysis |
-| 👤 | **Arpita Raj** | Frontend & UI Design |
-| 👤 | **Harshita Nagpal** | Frontend & Documentation |
-| 👤 | **Naman Singh** | Backend & Testing |
+| Name | Role |
+|---|---|
+| **Anurag Singh** | Backend & System Analysis |
+| **Arpita Raj** | Frontend & UI Design |
+| **Harshita Nagpal** | Frontend & Documentation |
+| **Naman Singh** | Backend & Testing |
 
 **Supervisor:** Mr. Abhishek Singh · **Submitted To:** Mr. Sanjay Madaan
-
----
-
-<div align="center">
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:24243e,50:302b63,100:0f0c29&height=120&section=footer" width="100%"/>
-
-**Fighting synthetic misinformation, one pixel at a time.** 🔍
-
-*Department of Computer Science & Engineering · Section 2FH*
-
-</div>
