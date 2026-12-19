@@ -1,8 +1,8 @@
 # DeepScan
 
-An academic team project that flags potentially synthetic images and video. A React UI sends uploads to an Express API, which calls a separate inference service. The API reports image metadata findings alongside the model result. The verdict is a model prediction, not proof of authenticity.
+DeepScan flags potentially synthetic images and videos. A React interface sends files to an Express API, which calls an inference service. Image metadata is reported alongside the model verdict, not treated as proof of authenticity.
 
-**Naman Singh’s contribution:** Express backend and testing. [My scan-history change](https://github.com/namann5/Ai_deepfake/commit/4c64ce3ab0e7a2517695a23b46b033cc13127eab) keeps returning scan results when MongoDB is disconnected, without saving a history entry.
+I contributed to the Express backend and tests. My [scan-history change](https://github.com/namann5/Ai_deepfake/commit/4c64ce3ab0e7a2517695a23b46b033cc13127eab) lets completed scans return results when MongoDB is disconnected, without adding a history entry.
 
 ## Quick start
 
